@@ -5,6 +5,12 @@
 > **✅ 적용 완료 — 2026-10-04**: `saveSettingsData`가 `recurringIncomes`가 없는 설정을 받으면
 > 기존 고정수입 행을 보존. (고정수입을 뺀 설정을 실제로 저장해 2건이 그대로 남는 것 확인)
 >
+> **⏳ 미적용 — 2026-12-01: 고정비 저장** (붙여넣고 재배포 필요)
+> - SETTINGS 시트에 `fixed` 행(B=이름, C=JSON{person,startMonth}, D=금액) + `fixedmeta` 표시 행을 쓴다
+> - `getSettings`가 `fixedExpenses`(저장된 적 있을 때만)와 `fixedSupported: true`를 돌려준다
+> - `fixedExpenses`가 없는 저장 요청이 오면 기존 고정비 행을 보존한다 (고정수입과 같은 방식)
+> - 적용 확인: `?action=getSettings` 응답에 `"fixedSupported":true`
+>
 > 아래는 이 버전의 변경 내용. **코드를 고치면 다시 붙여넣고 "기존 배포 편집 → 새 버전"으로 배포해야 한다.**
 >
 > **2026-10-03: 중복 기록 방지**
@@ -312,7 +318,10 @@ function getSettings() {
     var budgets = {};
     var incomeCategories = [];
     var recurringIncomes = [];
+    var fixedExpenses = [];
+    var hasFixed = false;   // 고정비를 한 번이라도 저장했는지 (빈 목록도 '저장된 값'으로 취급)
     for (var i = 0; i < data.length; i++) {
+      if (data[i][0] === 'fixedmeta') { hasFixed = true; continue; }
       var type = data[i][0];
       var name = data[i][1];
       var emoji = data[i][2];
@@ -343,6 +352,16 @@ function getSettings() {
           var meta = JSON.parse(emoji);
           recurringIncomes.push({id: meta.id, category: name, amount: Number(color) || 0, description: meta.description || '', dayOfMonth: meta.dayOfMonth || 1, createdMonths: meta.createdMonths || []});
         } catch (ex) {}
+      } else if (type === 'fixed') {
+        // 고정비: B=이름, C=JSON{person,startMonth}, D=금액
+        hasFixed = true;
+        var fe = {name: name, amount: Number(color) || 0, person: '', startMonth: ''};
+        try {
+          var fmeta = JSON.parse(emoji);
+          fe.person = fmeta.person || '';
+          fe.startMonth = fmeta.startMonth || '';
+        } catch (ex) {}
+        fixedExpenses.push(fe);
       }
     }
     if (categories.length === 0 && paymentMethods.length === 0) {
@@ -352,6 +371,8 @@ function getSettings() {
     if (Object.keys(budgets).length > 0) { result.budgets = budgets; }
     if (incomeCategories.length > 0) { result.incomeCategories = incomeCategories; }
     result.recurringIncomes = recurringIncomes;
+    result.fixedSupported = true;                              // 이 서버는 고정비를 저장할 수 있다
+    if (hasFixed) { result.fixedExpenses = fixedExpenses; }   // 저장된 적 없으면 필드를 빼서 앱이 로컬 값을 올리게 한다
     return {success: true, settings: result};
   } catch (error) {
     return {success: false, error: error.toString()};
@@ -370,13 +391,27 @@ function saveSettingsData(settings) {
     // ⚠️ 설정에 recurringIncomes가 아예 없으면 기존 고정수입 행을 보존한다
     //    (예전엔 시트를 통째로 지워서, 고정수입을 모르는 기기가 저장하면 목록이 사라졌다 — 2026-10-03)
     var keepRecurring = [];
-    if (settings.recurringIncomes === undefined && lastRow > 1) {
+    var keepFixed = [];
+    if (lastRow > 1 && (settings.recurringIncomes === undefined || settings.fixedExpenses === undefined)) {
       var old = sheet.getRange(2, 1, lastRow - 1, 4).getValues();
-      for (var o = 0; o < old.length; o++) { if (old[o][0] === 'recurring') { keepRecurring.push(old[o]); } }
+      for (var o = 0; o < old.length; o++) {
+        if (settings.recurringIncomes === undefined && old[o][0] === 'recurring') { keepRecurring.push(old[o]); }
+        // 고정비도 같은 방식: 고정비 목록을 모르는 기기가 저장해도 기존 고정비는 그대로 둔다
+        if (settings.fixedExpenses === undefined && (old[o][0] === 'fixed' || old[o][0] === 'fixedmeta')) { keepFixed.push(old[o]); }
+      }
     }
     if (lastRow > 1) { sheet.deleteRows(2, lastRow - 1); }
     var rows = [];
     for (var kr = 0; kr < keepRecurring.length; kr++) { rows.push(keepRecurring[kr]); }
+    for (var kf = 0; kf < keepFixed.length; kf++) { rows.push(keepFixed[kf]); }
+    if (settings.fixedExpenses) {
+      rows.push(['fixedmeta', 'v1', '', '']);   // 빈 목록(전부 삭제)도 저장된 것으로 남기기 위한 표시
+      for (var f = 0; f < settings.fixedExpenses.length; f++) {
+        var fx = settings.fixedExpenses[f];
+        if (!fx || !fx.name) { continue; }
+        rows.push(['fixed', fx.name, JSON.stringify({person: fx.person || '', startMonth: fx.startMonth || ''}), Number(fx.amount) || 0]);
+      }
+    }
     for (var i = 0; i < settings.categories.length; i++) {
       var cat = settings.categories[i];
       rows.push(['category', cat.name, cat.emoji, cat.color]);
@@ -468,7 +503,8 @@ function getDefaultSettings() {
       {name: '\uB514\uC13C\uD130', emoji: '\uD83C\uDFE2', amount: 0},
       {name: '\uBD80\uC218\uC785', emoji: '\uD83C\uDFE0', amount: 0}
     ],
-    recurringIncomes: []
+    recurringIncomes: [],
+    fixedSupported: true
   };
 }
 ```

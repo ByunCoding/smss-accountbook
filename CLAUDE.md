@@ -225,10 +225,16 @@ GET 쓰기 요청을 통신망이 자동 재전송 + Apps Script에 중복 방�
 - `App Script.md` 상단에 **미적용 패치**가 있다 — 붙여넣고 재배포하면 기기 간 동기화된다
 
 ### 고정비 저장 위치 (주의, 2026-12-01)
-**Apps Script는 `fixedExpenses`를 저장·반환하지 않는다.** 서버 설정을 받을 때마다
-`DEFAULT_SETTINGS.fixedExpenses`로 덮여서 사용자가 고친 고정비가 초기화됐다.
-→ 추가·수정·삭제 시 `saveFixedExpensesLocal()`이 `smss_fixed_expenses_v1`에 보관,
-`mergeFixedExpensesLocal()`이 **`applySettings()` 맨 앞에서** 다시 씌운다 (기기별 저장)
+옛 Apps Script(v20)는 `fixedExpenses`를 저장·반환하지 않아, 서버 설정을 받을 때마다
+`DEFAULT_SETTINGS.fixedExpenses`로 덮여 사용자가 고친 고정비가 초기화됐다.
+- 새 Apps Script(`App Script.md`): SETTINGS 시트 `fixed` 행 + `fixedmeta` 표시 행. `getSettings`가
+  `fixedSupported: true`와 (저장된 적 있으면) `fixedExpenses`를 준다. 고정비 없는 저장은 기존 행 보존
+- 앱: 서버에 `fixedExpenses`가 있으면 **서버가 기준** (로컬 `smss_fixed_expenses_v1`에 사본).
+  없으면 로컬 수정본 → `fixedSupported`면 서버로 1회 업로드
+- `_fixedExpensesKnown`이 false(새 브라우저 등)면 `saveSettings`가 **fixedExpenses를 빼고 보낸다**
+  (기본 목록으로 서버를 덮어쓰지 않게)
+- `loadSettings`에서 고정비 처리는 **다른 `saveSettings()` 호출보다 먼저**
+  (saveSettings→applySettings→`mergeFixedExpensesLocal`이 옛 로컬값을 서버값 위에 씌움)
 
 ### 시각화 규칙
 - 기존 16색 `categoryColors`는 **나란히 놓고 색만으로 구분하기에 부적합**하다
