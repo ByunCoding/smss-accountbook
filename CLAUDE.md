@@ -146,6 +146,8 @@ GET 쓰기 요청을 통신망이 자동 재전송 + Apps Script에 중복 방�
 - **구버전 Apps Script의 지출 삭제는 `deleteRow`(행 전체)라 같은 행의 수입(H~K)까지 지운다.**
   앱은 지출 삭제 전후 수입 목록을 비교해 사라진 수입을 다시 넣는다 (`restoreLostIncomes`).
   **스크립트로 지출을 대량 삭제할 때도 반드시 enqueueApi를 거칠 것** (2026-10-03 9월 정리 중 수입 1건 유실)
+- **`App Script.md` 에는 바로 복붙할 코드만 넣는다** (사용자 요구 2026-12-01 — 마크다운 제목·설명·코드 펜스 금지).
+  변경 설명·적용 여부는 `App Script 변경기록.md` 에 쓴다
 - Apps Script 쪽 수정본은 `App Script.md` (rid 중복 무시 + LockService + 정확한 행 삭제 + A~F만 비움).
   **2026-10-03 19:21 배포 버전 20으로 적용 완료** — 확인 방법(시트 영향 없음):
   `?action=deleteIncome&date=1999-01-01&category=probe&item=probe&amount=1&rid=probe_x` → 응답에 `idem: true`
@@ -222,7 +224,7 @@ GET 쓰기 요청을 통신망이 자동 재전송 + Apps Script에 중복 방�
 - `saveCardBillingLocal()` 이 `smss_card_billing` 키에 이름 기준으로 따로 보관
 - `mergeCardBillingLocal()` 이 **`applySettings()` 맨 앞에서** 다시 합친다
   (모든 로드 경로가 `applySettings`를 거치므로 여기가 유일한 안전 지점)
-- `App Script.md` 상단에 **미적용 패치**가 있다 — 붙여넣고 재배포하면 기기 간 동기화된다
+- `App Script.md` 를 붙여넣고 재배포하면 기기 간 동기화된다
 
 ### 고정비 저장 위치 (주의, 2026-12-01)
 옛 Apps Script(v20)는 `fixedExpenses`를 저장·반환하지 않아, 서버 설정을 받을 때마다
