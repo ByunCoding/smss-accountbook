@@ -5528,6 +5528,8 @@
             // 시트에서 설정을 다시 읽으면 billingDay/closingDay가 사라진다.
             // 모든 로드 경로(캐시·시트·오프라인 폴백)가 이 함수를 거치므로 여기서 합친다.
             mergeCardBillingLocal();
+            // 고정비 복원 — 서버 설정엔 고정비가 없어 기본값으로 덮이므로 로컬 수정본을 다시 씌운다
+            mergeFixedExpensesLocal();
 
             // 임대·세금 카테고리 보장 (reclassifyCategory가 쓰는 분류). 시트 설정엔 쓰지 않고 메모리에만 —
             // 사용자가 설정을 저장하면 그때 함께 저장된다
@@ -6019,6 +6021,29 @@
             } catch (e) { console.warn('Card billing save error:', e); }
         }
 
+        // ===== 고정비 로컬 보관 =====
+        // 배포된 Apps Script는 fixedExpenses를 저장·반환하지 않는다 → 서버 설정을 받을 때마다
+        // DEFAULT_SETTINGS.fixedExpenses로 덮여서 사용자가 수정한 고정비가 초기화됐다 (2026-12-01).
+        // 그래서 수정본을 별도 키에 보관하고 applySettings() 맨 앞에서 다시 씌운다.
+        const FIXED_EXPENSES_KEY = 'smss_fixed_expenses_v1';
+
+        function saveFixedExpensesLocal() {
+            try {
+                if (Array.isArray(appSettings?.fixedExpenses)) {
+                    localStorage.setItem(FIXED_EXPENSES_KEY, JSON.stringify(appSettings.fixedExpenses));
+                }
+            } catch (e) { console.warn('Fixed expense save error:', e); }
+        }
+
+        function mergeFixedExpensesLocal() {
+            try {
+                const raw = localStorage.getItem(FIXED_EXPENSES_KEY);
+                if (!raw || !appSettings) return;
+                const list = JSON.parse(raw);
+                if (Array.isArray(list)) appSettings.fixedExpenses = list;   // 사용자가 고친 목록이 기본값보다 우선
+            } catch (e) { console.warn('Fixed expense merge error:', e); }
+        }
+
         function mergeCardBillingLocal() {
             try {
                 const raw = localStorage.getItem(CARD_BILLING_KEY);
@@ -6283,6 +6308,7 @@
 
             if (!appSettings.fixedExpenses) appSettings.fixedExpenses = [];
             appSettings.fixedExpenses.push({ name, amount, person, startMonth });
+            saveFixedExpensesLocal();
 
             hideAddFixedExpenseForm();
             renderFixedExpenseSettings();
@@ -6306,6 +6332,7 @@
             item.name = newName.trim() || item.name;
             item.amount = parseInt(newAmount) || item.amount;
             item.person = newPerson?.trim() || item.person;
+            saveFixedExpensesLocal();
 
             renderFixedExpenseSettings();
             rebuildFixedExpenses();
@@ -6320,6 +6347,7 @@
             if (!confirm(`"${item.name}" 고정비를 삭제하시겠습니까?`)) return;
 
             appSettings.fixedExpenses.splice(idx, 1);
+            saveFixedExpensesLocal();
             renderFixedExpenseSettings();
             rebuildFixedExpenses();
             saveSettings();

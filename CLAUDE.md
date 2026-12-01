@@ -224,6 +224,12 @@ GET 쓰기 요청을 통신망이 자동 재전송 + Apps Script에 중복 방�
   (모든 로드 경로가 `applySettings`를 거치므로 여기가 유일한 안전 지점)
 - `App Script.md` 상단에 **미적용 패치**가 있다 — 붙여넣고 재배포하면 기기 간 동기화된다
 
+### 고정비 저장 위치 (주의, 2026-12-01)
+**Apps Script는 `fixedExpenses`를 저장·반환하지 않는다.** 서버 설정을 받을 때마다
+`DEFAULT_SETTINGS.fixedExpenses`로 덮여서 사용자가 고친 고정비가 초기화됐다.
+→ 추가·수정·삭제 시 `saveFixedExpensesLocal()`이 `smss_fixed_expenses_v1`에 보관,
+`mergeFixedExpensesLocal()`이 **`applySettings()` 맨 앞에서** 다시 씌운다 (기기별 저장)
+
 ### 시각화 규칙
 - 기존 16색 `categoryColors`는 **나란히 놓고 색만으로 구분하기에 부적합**하다
   (검증기 결과: `#8B5CF6`↔`#6366F1` 정상시야 ΔE 6.3 — 15 미달, 하드 실패).
